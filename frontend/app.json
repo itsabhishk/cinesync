@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "CineSync",
+    "slug": "cinesync",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0d0d0d"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.cinesync.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "CineSync uses your camera for video chat.",
+        "NSMicrophoneUsageDescription": "CineSync uses your microphone for voice chat."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0d0d0d"
+      },
+      "package": "com.cinesync.app",
+      "permissions": ["CAMERA", "RECORD_AUDIO", "INTERNET"]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      [
+        "react-native-webrtc",
+        {
+          "cameraPermission": "CineSync uses your camera for video chat.",
+          "microphonePermission": "CineSync uses your microphone for voice chat."
+        }
+      ]
+    ]
+  }
+}
