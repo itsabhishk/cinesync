@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, TouchableOpacity, Text, StyleSheet } from 'react-native';
 import Slider from '@react-native-community/slider';
 
-export function MediaControls({ playback, onPlay, onPause, onSeek, duration = 7200 }) {
+export function MediaControls({ playback, drift, onPlay, onPause, onSeek, duration = 7200 }) {
   const [seeking, setSeeking] = useState(false);
   const [seekValue, setSeekValue] = useState(0);
 
@@ -49,6 +49,9 @@ export function MediaControls({ playback, onPlay, onPause, onSeek, duration = 72
       </View>
 
       <Text style={styles.syncNote}>Controls sync to everyone in the room</Text>
+      {drift && drift.seconds > 0.5 && (
+        <Text style={styles.driftNote}>~{drift.seconds.toFixed(1)}s drift</Text>
+      )}
     </View>
   );
 }
@@ -101,5 +104,11 @@ const styles = StyleSheet.create({
     fontSize: 10,
     textAlign: 'center',
     marginTop: 4,
+  },
+  driftNote: {
+    color: '#666',
+    fontSize: 10,
+    textAlign: 'center',
+    marginTop: 1,
   },
 });

@@ -172,11 +172,20 @@ Expo Frontend (RoomScreen.js)
 
 ---
 
-## 7 — Deploy the backend (Railway — free tier)
+## 7 — Deploy the backend (Render — recommended)
 
-Railway gives you a live HTTPS URL in ~2 minutes, no credit card needed.
+Render offers a free Web Service tier with a one-click Redis add-on via Upstash.
 
 ### Steps
+
+1. Push `cinesync/backend` to a GitHub repo.
+2. Go to [render.com](https://render.com) → **New Web Service** → connect the repo.
+3. Set **Start command** to `node index.js`, **Port** to `3001`.
+4. **Add Redis:** In your Render service → **Add-ons** → search for **Upstash Redis** (free tier available). Render automatically sets `REDIS_URL` in your service's environment variables.
+5. Deploy — Render gives you a `https://` URL automatically.
+6. Set `EXPO_PUBLIC_BACKEND_URL` to that URL in the frontend.
+
+### Alternative: Railway
 
 1. **Install the Railway CLI**
    ```bash
@@ -213,13 +222,6 @@ Railway gives you a live HTTPS URL in ~2 minutes, no credit card needed.
    ```
    Then reload the extension in `chrome://extensions`.
 
-### Alternative: Render (also free)
-
-1. Push `cinesync/backend` to a GitHub repo.
-2. Go to [render.com](https://render.com) → New Web Service → connect the repo.
-3. Set **Start command** to `node index.js`, **Port** to `3001`.
-4. Deploy — Render gives you a `https://` URL automatically.
-
 ---
 
 ## 8 — Production notes
@@ -229,3 +231,19 @@ Railway gives you a live HTTPS URL in ~2 minutes, no credit card needed.
 - **HTTPS required:** browsers block camera/mic access on non-HTTPS origins. Put the backend behind a reverse proxy with TLS for production.
 - **In-memory store:** rooms are lost on backend restart. For persistence, replace the `rooms` object with Redis.
 - **Extension:** the popup lets users override the backend URL — useful for a deployed server.
+
+---
+
+## 9 — Production checklist
+
+Run through this before submitting to the app stores.
+
+- [ ] Render backend deployed and health check returns `{"status":"ok"}`
+- [ ] `REDIS_URL` set in Render environment variables (Upstash add-on)
+- [ ] `EXPO_PUBLIC_BACKEND_URL` set to the deployed backend URL
+- [ ] TURN server credentials set in `frontend/src/hooks/useWebRTC.js` (required for restrictive NATs)
+- [ ] Privacy policy hosted at a public URL and linked from the app store listing
+- [ ] App icons replaced with final brand assets (`frontend/assets/icon.png`, `splash.png`, `adaptive-icon.png`, `favicon.png`)
+- [ ] EAS build run (`eas build --platform all`) and artefacts reviewed
+- [ ] App Store (iOS) submission initiated via EAS Submit or App Store Connect
+- [ ] Play Store (Android) submission initiated via EAS Submit or Google Play Console
