@@ -34,7 +34,7 @@ export function RoomScreen({ route, navigation }) {
   const { width } = useWindowDimensions();
   const isWide = width >= 768;
 
-  const { users, messages, playback, error, sendPlay, sendPause, sendSeek, sendMessage, getSocketId, socket } =
+  const { users, messages, playback, error, sendPlay, sendPause, sendSeek, sendMessage, getSocketId, socket, drift } =
     useRoom({ roomCode, username });
 
   const mySocketId = getSocketId();
@@ -129,6 +129,7 @@ export function RoomScreen({ route, navigation }) {
         onPlay={sendPlay}
         onPause={sendPause}
         onSeek={sendSeek}
+        drift={drift}
       />
 
       {/* AV + chat toggle controls */}
