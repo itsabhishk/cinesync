@@ -114,7 +114,7 @@ let socket = null;
 let currentRoom = null;
 let currentUsername = null;
 
-const BACKEND_URL = 'http://localhost:3001'; // users update this for production
+const BACKEND_URL = 'https://cinesync-qe7o.onrender.com';
 
 // ── Storage helpers ────────────────────────────────────────────────────────
 async function loadState() {
