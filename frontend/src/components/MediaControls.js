@@ -1,6 +1,60 @@
 import React, { useState } from 'react';
-import { View, TouchableOpacity, Text, StyleSheet } from 'react-native';
-import Slider from '@react-native-community/slider';
+import { View, TouchableOpacity, Text, StyleSheet, Platform } from 'react-native';
+
+// Web uses a native <input type="range">; mobile uses @react-native-community/slider if available,
+// falling back to a touch-based bar so the app never crashes on missing native deps.
+function SeekSlider({ value, maximumValue, onSlidingStart, onValueChange, onSlidingComplete }) {
+  if (Platform.OS === 'web') {
+    const pct = maximumValue > 0 ? (value / maximumValue) * 100 : 0;
+    return (
+      <input
+        type="range"
+        min={0}
+        max={maximumValue}
+        value={value}
+        onChange={(e) => {
+          const v = parseFloat(e.target.value);
+          onSlidingStart(v);
+          onValueChange(v);
+          onSlidingComplete(v);
+        }}
+        style={{
+          width: '100%', accentColor: '#e94560', cursor: 'pointer',
+          height: 20, background: `linear-gradient(to right, #e94560 ${pct}%, #444 ${pct}%)`,
+          borderRadius: 4, outline: 'none', border: 'none',
+        }}
+      />
+    );
+  }
+  // Native: try react-native-community/slider, fall back to a simple bar
+  try {
+    const Slider = require('@react-native-community/slider').default;
+    return (
+      <Slider
+        style={{ width: '100%', height: 36 }}
+        minimumValue={0}
+        maximumValue={maximumValue}
+        value={value}
+        minimumTrackTintColor="#e94560"
+        maximumTrackTintColor="#444"
+        thumbTintColor="#e94560"
+        onSlidingStart={onSlidingStart}
+        onValueChange={onValueChange}
+        onSlidingComplete={onSlidingComplete}
+      />
+    );
+  } catch {
+    // Fallback: tappable progress bar
+    const pct = maximumValue > 0 ? (value / maximumValue) * 100 : 0;
+    return (
+      <View style={{ height: 20, justifyContent: 'center' }}>
+        <View style={{ height: 4, backgroundColor: '#444', borderRadius: 2, overflow: 'hidden' }}>
+          <View style={{ width: `${pct}%`, height: '100%', backgroundColor: '#e94560' }} />
+        </View>
+      </View>
+    );
+  }
+}
 
 export function MediaControls({ playback, drift, onPlay, onPause, onSeek, duration = 7200 }) {
   const [seeking, setSeeking] = useState(false);
@@ -22,14 +76,9 @@ export function MediaControls({ playback, drift, onPlay, onPause, onSeek, durati
         <Text style={styles.time}>{formatTime(seeking ? seekValue : currentTime)}</Text>
 
         <View style={styles.sliderWrap}>
-          <Slider
-            style={styles.slider}
-            minimumValue={0}
-            maximumValue={duration}
+          <SeekSlider
             value={seeking ? seekValue : currentTime}
-            minimumTrackTintColor="#e94560"
-            maximumTrackTintColor="#444"
-            thumbTintColor="#e94560"
+            maximumValue={duration}
             onSlidingStart={(v) => { setSeeking(true); setSeekValue(v); }}
             onValueChange={(v) => setSeekValue(v)}
             onSlidingComplete={(v) => { setSeeking(false); onSeek(v); }}
