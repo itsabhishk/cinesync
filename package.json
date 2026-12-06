@@ -3,10 +3,6 @@
   "version": "1.0.0",
   "description": "CineSync – cross-platform watch-party app",
   "private": true,
-  "workspaces": [
-    "backend",
-    "frontend"
-  ],
   "scripts": {
     "backend": "cd backend && npm start",
     "frontend": "cd frontend && npx expo start",
