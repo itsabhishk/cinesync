@@ -31,14 +31,6 @@
       "favicon": "./assets/favicon.png",
       "bundler": "metro"
     },
-    "plugins": [
-      [
-        "react-native-webrtc",
-        {
-          "cameraPermission": "CineSync uses your camera for video chat.",
-          "microphonePermission": "CineSync uses your microphone for voice chat."
-        }
-      ]
-    ]
+    "plugins": []
   }
 }

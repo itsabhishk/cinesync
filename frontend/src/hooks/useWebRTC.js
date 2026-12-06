@@ -1,21 +1,29 @@
 /**
- * WebRTC hook using react-native-webrtc.
- * On web, react-native-webrtc shims the browser's native WebRTC.
- * Each peer does a full mesh: when a new user joins, every existing peer
- * sends them an offer; the new user answers each one.
+ * WebRTC hook — platform-aware.
+ * Web: uses the browser's built-in RTCPeerConnection / getUserMedia.
+ * iOS/Android: uses react-native-webrtc.
  */
 import { useState, useEffect, useRef, useCallback } from 'react';
-import {
-  RTCPeerConnection,
-  RTCIceCandidate,
-  RTCSessionDescription,
-  mediaDevices,
-} from 'react-native-webrtc';
+import { Platform } from 'react-native';
 
-// ICE servers: STUN (always free) + optional TURN for mobile/NAT traversal.
-// Set EXPO_PUBLIC_TURN_URL, EXPO_PUBLIC_TURN_USER, EXPO_PUBLIC_TURN_PASS
-// to enable TURN. Free public TURN via Metered (metered.ca) or Open Relay
-// (openrelay.metered.ca) — sign up at https://www.metered.ca/stun-turn
+// ── Platform shim ──────────────────────────────────────────────────────────
+let RTCPeerConnection, RTCIceCandidate, RTCSessionDescription, mediaDevices;
+
+if (Platform.OS === 'web') {
+  RTCPeerConnection   = window.RTCPeerConnection;
+  RTCIceCandidate     = window.RTCIceCandidate;
+  RTCSessionDescription = window.RTCSessionDescription;
+  mediaDevices        = navigator.mediaDevices;
+} else {
+  // Lazy require so Metro doesn't try to bundle it for web
+  const rnWebRTC     = require('react-native-webrtc');
+  RTCPeerConnection  = rnWebRTC.RTCPeerConnection;
+  RTCIceCandidate    = rnWebRTC.RTCIceCandidate;
+  RTCSessionDescription = rnWebRTC.RTCSessionDescription;
+  mediaDevices       = rnWebRTC.mediaDevices;
+}
+
+// ── ICE servers ────────────────────────────────────────────────────────────
 const ICE_SERVERS = (() => {
   const servers = [
     { urls: 'stun:stun.l.google.com:19302' },
@@ -27,37 +35,45 @@ const ICE_SERVERS = (() => {
   const turnPass = process.env.EXPO_PUBLIC_TURN_PASS;
 
   if (turnUrl && turnUser && turnPass) {
-    // UDP — fastest, works through most NATs
     servers.push({ urls: `turn:${turnUrl}`, username: turnUser, credential: turnPass });
-    // TCP fallback — works through strict firewalls
     servers.push({ urls: `turn:${turnUrl}?transport=tcp`, username: turnUser, credential: turnPass });
-    // TLS fallback — works through the strictest firewalls (port 443)
     servers.push({ urls: `turns:${turnUrl}:443?transport=tcp`, username: turnUser, credential: turnPass });
   }
 
   return servers;
 })();
 
+// ── Hook ───────────────────────────────────────────────────────────────────
 export function useWebRTC({ socket, users, mySocketId }) {
-  const [localStream, setLocalStream] = useState(null);
-  const [remoteStreams, setRemoteStreams] = useState({}); // { socketId: MediaStream }
+  const [localStream, setLocalStream]   = useState(null);
+  const [remoteStreams, setRemoteStreams] = useState({});
   const [audioEnabled, setAudioEnabled] = useState(true);
   const [videoEnabled, setVideoEnabled] = useState(true);
-  const peersRef = useRef({}); // { socketId: RTCPeerConnection }
+  const peersRef = useRef({});
 
   // Start local media
   useEffect(() => {
     let stream;
     (async () => {
       try {
-        stream = await mediaDevices.getUserMedia({ audio: true, video: true });
+        if (Platform.OS === 'web') {
+          stream = await mediaDevices.getUserMedia({ audio: true, video: true });
+        } else {
+          stream = await mediaDevices.getUserMedia({ audio: true, video: true });
+        }
         setLocalStream(stream);
       } catch (e) {
         console.warn('Could not get media:', e.message);
       }
     })();
     return () => {
-      if (stream) stream.getTracks().forEach((t) => t.stop());
+      if (stream) {
+        if (Platform.OS === 'web') {
+          stream.getTracks().forEach((t) => t.stop());
+        } else {
+          stream.getTracks().forEach((t) => t.stop());
+        }
+      }
     };
   }, []);
 
@@ -68,12 +84,19 @@ export function useWebRTC({ socket, users, mySocketId }) {
       const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
 
       if (stream) {
-        stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+        if (Platform.OS === 'web') {
+          stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+        } else {
+          stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+        }
       }
 
       pc.onicecandidate = ({ candidate }) => {
         if (candidate) {
-          socket?.emit('webrtc_ice', { targetId, candidate: candidate.toJSON() });
+          socket?.emit('webrtc_ice', {
+            targetId,
+            candidate: Platform.OS === 'web' ? candidate.toJSON() : candidate.toJSON(),
+          });
         }
       };
 
@@ -84,11 +107,7 @@ export function useWebRTC({ socket, users, mySocketId }) {
       };
 
       pc.onconnectionstatechange = () => {
-        if (
-          pc.connectionState === 'failed' ||
-          pc.connectionState === 'closed' ||
-          pc.connectionState === 'disconnected'
-        ) {
+        if (['failed', 'closed', 'disconnected'].includes(pc.connectionState)) {
           removePeer(targetId);
         }
       };
@@ -98,9 +117,7 @@ export function useWebRTC({ socket, users, mySocketId }) {
       if (isInitiator) {
         pc.createOffer()
           .then((offer) => pc.setLocalDescription(offer))
-          .then(() =>
-            socket?.emit('webrtc_offer', { targetId, offer: pc.localDescription })
-          )
+          .then(() => socket?.emit('webrtc_offer', { targetId, offer: pc.localDescription }))
           .catch((e) => console.warn('Offer error:', e));
       }
 
@@ -121,7 +138,6 @@ export function useWebRTC({ socket, users, mySocketId }) {
     });
   }
 
-  // Handle signaling events
   useEffect(() => {
     if (!socket || !localStream) return;
 
@@ -141,24 +157,16 @@ export function useWebRTC({ socket, users, mySocketId }) {
     socket.on('webrtc_ice', async ({ fromId, candidate }) => {
       const pc = peersRef.current[fromId];
       if (pc) {
-        try {
-          await pc.addIceCandidate(new RTCIceCandidate(candidate));
-        } catch (e) {
-          console.warn('ICE error:', e);
-        }
+        try { await pc.addIceCandidate(new RTCIceCandidate(candidate)); }
+        catch (e) { console.warn('ICE error:', e); }
       }
     });
 
     socket.on('user_joined', ({ socketId }) => {
-      // We initiate the offer to the new joiner
-      if (socketId !== mySocketId) {
-        createPeer(socketId, true, localStream);
-      }
+      if (socketId !== mySocketId) createPeer(socketId, true, localStream);
     });
 
-    socket.on('user_left', ({ socketId }) => {
-      removePeer(socketId);
-    });
+    socket.on('user_left', ({ socketId }) => removePeer(socketId));
 
     return () => {
       socket.off('webrtc_offer');
@@ -169,7 +177,6 @@ export function useWebRTC({ socket, users, mySocketId }) {
     };
   }, [socket, localStream, mySocketId, createPeer]);
 
-  // Cleanup all peers on unmount
   useEffect(() => {
     return () => {
       Object.values(peersRef.current).forEach((pc) => pc.close());
@@ -179,26 +186,15 @@ export function useWebRTC({ socket, users, mySocketId }) {
 
   const toggleAudio = useCallback(() => {
     if (!localStream) return;
-    localStream.getAudioTracks().forEach((t) => {
-      t.enabled = !t.enabled;
-    });
+    localStream.getAudioTracks().forEach((t) => { t.enabled = !t.enabled; });
     setAudioEnabled((v) => !v);
   }, [localStream]);
 
   const toggleVideo = useCallback(() => {
     if (!localStream) return;
-    localStream.getVideoTracks().forEach((t) => {
-      t.enabled = !t.enabled;
-    });
+    localStream.getVideoTracks().forEach((t) => { t.enabled = !t.enabled; });
     setVideoEnabled((v) => !v);
   }, [localStream]);
 
-  return {
-    localStream,
-    remoteStreams,
-    audioEnabled,
-    videoEnabled,
-    toggleAudio,
-    toggleVideo,
-  };
+  return { localStream, remoteStreams, audioEnabled, videoEnabled, toggleAudio, toggleVideo };
 }
